@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image, { ImageProps } from "next/image";
+import { storeConfig } from "@/config/store.config";
 
 interface ImageWithFallbackProps extends Omit<ImageProps, "onError"> {
   fallbackSrc?: string;
@@ -10,7 +11,7 @@ interface ImageWithFallbackProps extends Omit<ImageProps, "onError"> {
 export function ImageWithFallback({
   src,
   alt,
-  fallbackSrc = "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1000&q=80",
+  fallbackSrc = storeConfig.catalog.fallbackImageUrl,
   ...rest
 }: ImageWithFallbackProps) {
   const [imgSrc, setImgSrc] = useState(src);

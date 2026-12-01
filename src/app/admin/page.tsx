@@ -4,17 +4,17 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Saree, SareeFormData, ProductType, AVAILABLE_SIZES } from "@/types/saree";
+import { Product, ProductFormData, ProductSpecs } from "@/types/product";
 import {
-  fetchAllSarees,
-  createSaree,
-  updateSaree,
-  deleteSaree,
-  uploadSareeImage,
+  fetchAllProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  uploadProductImage,
   deleteStorageImages,
-} from "@/lib/saree-service";
+} from "@/lib/product-service";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { PRODUCT_CATEGORIES } from "@/lib/mock-data";
+import { storeConfig } from "@/config/store.config";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
 import {
   Sparkles,
@@ -41,15 +41,27 @@ interface StagedPhoto {
   previewUrl: string;
 }
 
+function buildDefaultSpecs(): ProductSpecs {
+  const specs: ProductSpecs = {};
+  for (const field of storeConfig.catalog.specsSchema) {
+    if (field.defaultValue !== undefined) {
+      specs[field.key] = field.defaultValue;
+    } else {
+      specs[field.key] = field.type === "boolean" ? false : "";
+    }
+  }
+  return specs;
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
 
   // Authentication check
-  const [currentUser, setCurrentUser] = useState<string>("admin@anandamsarees.in");
+  const [currentUser, setCurrentUser] = useState<string>(storeConfig.brand.email);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
 
   // Data states
-  const [sarees, setSarees] = useState<Saree[]>([]);
+  const [sarees, setSarees] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter & Search states
@@ -58,7 +70,7 @@ export default function AdminDashboardPage() {
 
   // Modal states
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
-  const [editingSaree, setEditingSaree] = useState<Saree | null>(null);
+  const [editingSaree, setEditingSaree] = useState<Product | null>(null);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -66,20 +78,18 @@ export default function AdminDashboardPage() {
   const [stagedPhotos, setStagedPhotos] = useState<StagedPhoto[]>([]);
 
   // Form states
-  const [formData, setFormData] = useState<SareeFormData>({
+  const [formData, setFormData] = useState<ProductFormData>({
     name: "",
     price: "",
     originalPrice: "",
-    type: "Saree",
+    type: storeConfig.catalog.categories[0] || "Product",
     imageUrl: "",
     secondaryImageUrl: "",
     secondaryImages: [],
     description: "",
-    fabric: "100% Pure Mulberry Silk",
-    blouseIncluded: true,
-    color: "",
+    specs: buildDefaultSpecs(),
+    variants: [],
     featured: false,
-    sizes: [],
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -116,7 +126,7 @@ export default function AdminDashboardPage() {
 
       const auth =
         typeof window !== "undefined" &&
-        localStorage.getItem("anandam_admin_auth") === "true";
+        localStorage.getItem(storeConfig.storage.adminAuthKey) === "true";
       const user =
         typeof window !== "undefined" &&
         localStorage.getItem("anandam_admin_user");
@@ -135,7 +145,7 @@ export default function AdminDashboardPage() {
 
   const loadDashboardData = async () => {
     setLoading(true);
-    const sareesRes = await fetchAllSarees();
+    const sareesRes = await fetchAllProducts();
     setSarees(sareesRes.data);
     setLoading(false);
   };
@@ -149,7 +159,7 @@ export default function AdminDashboardPage() {
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
-    localStorage.removeItem("anandam_admin_auth");
+    localStorage.removeItem(storeConfig.storage.adminAuthKey);
     localStorage.removeItem("anandam_admin_user");
     router.push("/admin/login");
   };
@@ -162,16 +172,14 @@ export default function AdminDashboardPage() {
       name: "",
       price: "",
       originalPrice: "",
-      type: "Saree",
+      type: storeConfig.catalog.categories[0] || "Product",
       imageUrl: "",
       secondaryImageUrl: "",
       secondaryImages: [],
       description: "",
-      fabric: "Pure Handloom Silk",
-      blouseIncluded: true,
-      color: "",
+      specs: buildDefaultSpecs(),
+      variants: [],
       featured: false,
-      sizes: [],
     });
     setStagedPhotos([]);
     setFormErrors({});
@@ -179,7 +187,7 @@ export default function AdminDashboardPage() {
   };
 
   // Open Edit Modal
-  const handleOpenEdit = (saree: Saree) => {
+  const handleOpenEdit = (saree: Product) => {
     cleanupPreviews();
     setEditingSaree(saree);
 
@@ -216,11 +224,12 @@ export default function AdminDashboardPage() {
       secondaryImageUrl: saree.secondaryImageUrl || "",
       secondaryImages: saree.secondaryImages || [],
       description: saree.description || "",
-      fabric: saree.fabric || "",
-      blouseIncluded: Boolean(saree.blouseIncluded),
-      color: saree.color || "",
+      specs: {
+        ...buildDefaultSpecs(),
+        ...(saree.specs || {}),
+      },
+      variants: saree.variants || saree.sizes || [],
       featured: Boolean(saree.featured),
-      sizes: saree.sizes || [],
     });
     setFormErrors({});
     setIsFormModalOpen(true);
@@ -343,7 +352,7 @@ export default function AdminDashboardPage() {
       const uploadedUrls: string[] = await Promise.all(
         stagedPhotos.map(async (photo, idx) => {
           if (photo.file) {
-            const res = await uploadSareeImage(photo.file);
+            const res = await uploadProductImage(photo.file);
             if (res.error || !res.url) {
               throw new Error("Unable to upload image right now. Please check your connection and try again.");
             }
@@ -361,7 +370,7 @@ export default function AdminDashboardPage() {
       const imagesToPurge = oldImagesToClean.filter((oldUrl) => !uploadedUrls.includes(oldUrl));
 
       if (editingSaree) {
-        const res = await updateSaree(editingSaree.id, {
+        const res = await updateProduct(editingSaree.id, {
           name: formData.name,
           price: Number(formData.price),
           originalPrice: formData.originalPrice ? Number(formData.originalPrice) : undefined,
@@ -370,11 +379,9 @@ export default function AdminDashboardPage() {
           secondaryImageUrl: finalSecondaryImageUrl,
           secondaryImages: finalSecondaryImages,
           description: formData.description,
-          fabric: formData.fabric,
-          blouseIncluded: formData.blouseIncluded,
-          color: formData.color,
+          specs: formData.specs,
+          variants: formData.variants,
           featured: formData.featured,
-          sizes: formData.sizes,
         });
 
         setIsSaving(false);
@@ -390,7 +397,7 @@ export default function AdminDashboardPage() {
           loadDashboardData();
         }
       } else {
-        const res = await createSaree({
+        const res = await createProduct({
           name: formData.name,
           slug: "",
           price: Number(formData.price),
@@ -400,11 +407,9 @@ export default function AdminDashboardPage() {
           secondaryImageUrl: finalSecondaryImageUrl,
           secondaryImages: finalSecondaryImages,
           description: formData.description,
-          fabric: formData.fabric,
-          blouseIncluded: formData.blouseIncluded,
-          color: formData.color,
+          specs: formData.specs,
+          variants: formData.variants,
           featured: formData.featured,
-          sizes: formData.sizes,
         });
 
         setIsSaving(false);
@@ -432,7 +437,7 @@ export default function AdminDashboardPage() {
     if (target?.secondaryImageUrl) extraUrls.push(target.secondaryImageUrl);
     if (Array.isArray(target?.secondaryImages)) extraUrls.push(...target.secondaryImages);
 
-    const res = await deleteSaree(isDeletingId, extraUrls);
+    const res = await deleteProduct(isDeletingId, extraUrls);
     setIsDeletingId(null);
     if (res.success) {
       showToast("Product and associated photos removed.");
@@ -450,7 +455,9 @@ export default function AdminDashboardPage() {
         const matches =
           saree.name.toLowerCase().includes(q) ||
           saree.type.toLowerCase().includes(q) ||
-          saree.fabric?.toLowerCase().includes(q);
+          Object.values(saree.specs || {}).some(
+            (v) => typeof v === "string" && v.toLowerCase().includes(q)
+          );
         if (!matches) return false;
       }
       if (filterCategory !== "All" && saree.type !== filterCategory) {
@@ -584,7 +591,7 @@ export default function AdminDashboardPage() {
                   className="py-1.5 px-3 text-xs bg-[#FDFBF7] rounded-lg border border-[#EADBCE] focus:border-[#722F37]"
                 >
                   <option value="All">All Categories</option>
-                  {PRODUCT_CATEGORIES.map((c) => (
+                  {storeConfig.catalog.categories.map((c) => (
                     <option key={c} value={c}>
                       {c}s
                     </option>
@@ -683,7 +690,9 @@ export default function AdminDashboardPage() {
                           </td>
 
                           <td className="py-3 px-4 text-stone-600 max-w-xs truncate">
-                            {saree.fabric || "—"}
+                            {(storeConfig.catalog.specsSchema.find((s) => s.showOnCard)
+                              ? String(saree.specs?.[storeConfig.catalog.specsSchema.find((s) => s.showOnCard)!.key] || "")
+                              : saree.fabric) || "—"}
                           </td>
 
                           <td className="py-3 px-4 text-right">
@@ -822,10 +831,10 @@ export default function AdminDashboardPage() {
                   </label>
                   <select
                     value={formData.type}
-                    onChange={(e) => setFormData({ ...formData, type: e.target.value as ProductType })}
+                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                     className="w-full px-3.5 py-2 text-sm bg-white rounded-lg border border-[#EADBCE] focus:border-[#722F37] focus:outline-none font-semibold text-[#722F37]"
                   >
-                    {PRODUCT_CATEGORIES.map((cat) => (
+                    {storeConfig.catalog.categories.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
@@ -957,98 +966,111 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* AVAILABLE SIZES SELECTION (Requirement 9) */}
-              <div className="p-4 bg-white rounded-xl border border-[#EADBCE] space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                  <div>
-                    <label className="text-xs font-bold text-[#722F37] uppercase tracking-wide flex items-center gap-1.5">
-                      <Ruler className="w-3.5 h-3.5 text-[#B8860B]" />
-                      <span>Available Sizes ({formData.type === "Saree" ? "Free-size by default for Sarees" : "Click to select available stock"})</span>
-                    </label>
-                    <p className="text-[11px] text-stone-500">
-                      Customers will choose from these sizes during WhatsApp checkout on Suits, Lehengas & Indo-Western.
-                    </p>
-                  </div>
+              {/* Dynamic Variants Selector (e.g. Sizes, Storage) */}
+              {storeConfig.catalog.variants.enabled && (
+                <div className="p-4 bg-white rounded-xl border border-[#EADBCE] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                    <div>
+                      <label className="text-xs font-bold text-[#722F37] uppercase tracking-wide flex items-center gap-1.5">
+                        <Ruler className="w-3.5 h-3.5 text-[#B8860B]" />
+                        <span>
+                          Available {storeConfig.catalog.variants.label}s (
+                          {storeConfig.catalog.variants.excludedCategories.includes(formData.type)
+                            ? `Not required for ${formData.type}`
+                            : "Click to select available options"}
+                          )
+                        </span>
+                      </label>
+                      <p className="text-[11px] text-stone-500">
+                        Customers will choose from these {storeConfig.catalog.variants.label.toLowerCase()}s during WhatsApp checkout.
+                      </p>
+                    </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, sizes: [...AVAILABLE_SIZES] })}
-                      className="text-[11px] font-semibold text-[#722F37] hover:underline"
-                    >
-                      Select All
-                    </button>
-                    <span className="text-stone-300">|</span>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, sizes: [] })}
-                      className="text-[11px] font-semibold text-stone-500 hover:underline"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {AVAILABLE_SIZES.map((sz) => {
-                    const isSelected = formData.sizes?.includes(sz);
-                    return (
+                    <div className="flex items-center gap-2">
                       <button
-                        key={sz}
                         type="button"
-                        onClick={() => {
-                          const current = formData.sizes || [];
-                          const updated = isSelected
-                            ? current.filter((s) => s !== sz)
-                            : [...current, sz];
-                          setFormData({ ...formData, sizes: updated });
-                        }}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                          isSelected
-                            ? "bg-[#722F37] text-[#F4E5BD] border border-[#D4AF37] shadow-sm scale-105"
-                            : "bg-[#FDFBF7] text-stone-700 border border-[#EADBCE] hover:border-[#722F37]"
-                        }`}
+                        onClick={() =>
+                          setFormData({
+                            ...formData,
+                            variants: [...storeConfig.catalog.variants.options],
+                          })
+                        }
+                        className="text-[11px] font-semibold text-[#722F37] hover:underline"
                       >
-                        {isSelected && <Check className="w-3 h-3 text-[#D4AF37]" />}
-                        <span>{sz}</span>
+                        Select All
                       </button>
-                    );
-                  })}
+                      <span className="text-stone-300">|</span>
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, variants: [] })}
+                        className="text-[11px] font-semibold text-stone-500 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {storeConfig.catalog.variants.options.map((opt) => {
+                      const isSelected = formData.variants?.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => {
+                            const current = formData.variants || [];
+                            const updated = isSelected
+                              ? current.filter((s) => s !== opt)
+                              : [...current, opt];
+                            setFormData({ ...formData, variants: updated });
+                          }}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                            isSelected
+                              ? "bg-[#722F37] text-[#F4E5BD] border border-[#D4AF37] shadow-sm scale-105"
+                              : "bg-[#FDFBF7] text-stone-700 border border-[#EADBCE] hover:border-[#722F37]"
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 text-[#D4AF37]" />}
+                          <span>{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {formData.variants && formData.variants.length > 0 && (
+                    <p className="text-[11px] text-stone-600 font-medium">
+                      Active in Catalogue: {formData.variants.join(", ")}
+                    </p>
+                  )}
                 </div>
+              )}
 
-                {formData.sizes && formData.sizes.length > 0 && (
-                  <p className="text-[11px] text-stone-600 font-medium">
-                    Active in Catalogue: {formData.sizes.join(", ")}
-                  </p>
-                )}
-              </div>
-
-              {/* Fabric & Color */}
+              {/* Dynamic Text Specs driven by storeConfig.catalog.specsSchema */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">
-                    Fabric & Weave
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.fabric}
-                    onChange={(e) => setFormData({ ...formData, fabric: e.target.value })}
-                    placeholder="e.g. Pure Mulberry Katan Silk"
-                    className="w-full px-3.5 py-2 text-sm bg-white rounded-lg border border-[#EADBCE] focus:border-[#722F37]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">
-                    Color Hue
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.color}
-                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                    placeholder="e.g. Crimson Red & Gold"
-                    className="w-full px-3.5 py-2 text-sm bg-white rounded-lg border border-[#EADBCE] focus:border-[#722F37]"
-                  />
-                </div>
+                {storeConfig.catalog.specsSchema
+                  .filter((spec) => spec.type !== "boolean")
+                  .map((spec) => (
+                    <div key={spec.key}>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">
+                        {spec.label}
+                      </label>
+                      <input
+                        type="text"
+                        value={String(formData.specs?.[spec.key] ?? "")}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            specs: {
+                              ...formData.specs,
+                              [spec.key]: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder={spec.placeholder || ""}
+                        className="w-full px-3.5 py-2 text-sm bg-white rounded-lg border border-[#EADBCE] focus:border-[#722F37]"
+                      />
+                    </div>
+                  ))}
               </div>
 
               {/* Description with 250 word constraint */}
@@ -1086,7 +1108,7 @@ export default function AdminDashboardPage() {
                 )}
               </div>
 
-              {/* Toggles (Featured & Blouse Included - Stock removed) */}
+              {/* Toggles (Featured & dynamic boolean specs) */}
               <div className="flex flex-wrap items-center gap-6 pt-2">
                 <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-stone-800">
                   <input
@@ -1095,20 +1117,33 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
                     className="w-4 h-4 rounded text-[#722F37] focus:ring-[#722F37]"
                   />
-                  <span>Highlight as Signature Piece</span>
+                  <span>Highlight as Featured {storeConfig.catalog.itemLabel}</span>
                 </label>
 
-                <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-stone-800">
-                  <input
-                    type="checkbox"
-                    checked={formData.blouseIncluded}
-                    onChange={(e) =>
-                      setFormData({ ...formData, blouseIncluded: e.target.checked })
-                    }
-                    className="w-4 h-4 rounded text-[#722F37] focus:ring-[#722F37]"
-                  />
-                  <span>Blouse / Dupatta Included</span>
-                </label>
+                {storeConfig.catalog.specsSchema
+                  .filter((spec) => spec.type === "boolean")
+                  .map((spec) => (
+                    <label
+                      key={spec.key}
+                      className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-stone-800"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.specs?.[spec.key])}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            specs: {
+                              ...formData.specs,
+                              [spec.key]: e.target.checked,
+                            },
+                          })
+                        }
+                        className="w-4 h-4 rounded text-[#722F37] focus:ring-[#722F37]"
+                      />
+                      <span>{spec.label}</span>
+                    </label>
+                  ))}
               </div>
 
               {/* Submit Buttons */}

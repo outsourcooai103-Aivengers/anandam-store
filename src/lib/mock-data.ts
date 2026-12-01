@@ -1,5 +1,7 @@
-import { Saree, ProductType } from "@/types/saree";
+import { Product, ProductCategory } from "@/types/product";
+import { storeConfig } from "@/config/store.config";
 
-export const PRODUCT_CATEGORIES: ProductType[] = ["Saree", "Suit", "Lehenga", "Indo-Western"];
+export const PRODUCT_CATEGORIES: ProductCategory[] = storeConfig.catalog.categories;
 
-export const INITIAL_SAREES: Saree[] = [];
+export const INITIAL_PRODUCTS: Product[] = [];
+export const INITIAL_SAREES: Product[] = INITIAL_PRODUCTS;

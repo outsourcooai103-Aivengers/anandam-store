@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
+import { storeConfig } from "@/config/store.config";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Anandam | Royal Sarees, Suits, Lehengas & Indo-Western",
-  description:
-    "Exquisite handwoven Sarees, bespoke designer Suits, royal bridal Lehengas, and contemporary Indo-Western ensembles. Timeless Indian heritage and royal craftsmanship.",
+  title: storeConfig.brand.seoTitle,
+  description: storeConfig.brand.seoDescription,
   icons: {
     icon: [
-      { url: "/icon.png", type: "image/png" },
-      { url: "/logo.png" },
+      { url: storeConfig.brand.iconPath, type: "image/png" },
+      { url: storeConfig.brand.logoPath },
     ],
-    shortcut: "/icon.png",
-    apple: "/icon.png",
+    shortcut: storeConfig.brand.iconPath,
+    apple: storeConfig.brand.iconPath,
   },
 };
 

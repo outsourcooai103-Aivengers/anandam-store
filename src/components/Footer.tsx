@@ -1,44 +1,36 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Sparkles, ShieldCheck, Phone, Mail, MessageCircle } from "lucide-react";
+import { storeConfig } from "@/config/store.config";
+
+const BADGE_ICONS = {
+  shield: ShieldCheck,
+  sparkles: Sparkles,
+  phone: Phone,
+};
 
 export function Footer() {
-  const whatsappNumber = process.env.NEXT_PUBLIC_SHOP_WHATSAPP_NUMBER || "919039035056";
+  const whatsappNumber = storeConfig.whatsapp.number;
 
   return (
     <footer className="bg-[#241416] text-[#F4E5BD] border-t border-[#D4AF37]/30 mt-auto">
-      {/* Top Heritage Ribbon */}
+      {/* Top Trust Ribbon */}
       <div className="border-b border-[#D4AF37]/20 py-8 bg-[#1B0E10]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-center md:text-left">
-          <div className="flex items-center justify-center md:justify-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#722F37] border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37]">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h5 className="font-serif-luxury font-bold text-sm text-[#FDFBF7]">Certified Pure Handlooms</h5>
-              <p className="text-xs text-[#EADBCE]/70">Silk Mark Certified authentic natural fabrics</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center md:justify-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#722F37] border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37]">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h5 className="font-serif-luxury font-bold text-sm text-[#FDFBF7]">Master Artisan Weaves</h5>
-              <p className="text-xs text-[#EADBCE]/70">Handcrafted Sarees, Suits, Lehengas & Indo-Western</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center md:justify-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#722F37] border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37]">
-              <Phone className="w-5 h-5" />
-            </div>
-            <div>
-              <h5 className="font-serif-luxury font-bold text-sm text-[#FDFBF7]">Direct WhatsApp Concierge</h5>
-              <p className="text-xs text-[#EADBCE]/70">Immediate assistance, sizing & custom orders</p>
-            </div>
-          </div>
+          {storeConfig.trustBadges.map((badge) => {
+            const Icon = BADGE_ICONS[badge.icon] || Sparkles;
+            return (
+              <div key={badge.title} className="flex items-center justify-center md:justify-start gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#722F37] border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37]">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h5 className="font-serif-luxury font-bold text-sm text-[#FDFBF7]">{badge.title}</h5>
+                  <p className="text-xs text-[#EADBCE]/70">{badge.subtitle}</p>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -49,66 +41,72 @@ export function Footer() {
           <div className="flex items-center gap-3">
             <div className="relative w-12 h-12 flex-shrink-0">
               <Image
-                src="/logo.png"
-                alt="आनंदम"
+                src={storeConfig.brand.logoPath}
+                alt={storeConfig.brand.displayName}
                 fill
                 className="object-contain"
               />
             </div>
             <div>
               <span className="font-serif-luxury text-xl font-bold tracking-wide text-[#F4E5BD] block leading-tight">
-                आनंदम
+                {storeConfig.brand.displayName}
               </span>
               <span className="text-[9px] sm:text-[10px] uppercase tracking-tight sm:tracking-widest text-[#D4AF37] block mt-0.5 whitespace-nowrap">
-                Suit • Saree • Lehenga • Indo-Western
+                {storeConfig.brand.shortTagline}
               </span>
             </div>
           </div>
           <p className="text-xs text-[#EADBCE]/80 leading-relaxed">
-            Where Affordability Meets Premiumness. Based in Raipur C.G India, Anandam is a trusted destination for curated suits, sarees, lehengas, and Indo-Western wear with boutique quality, transparent service, and reliable doorstep delivery.
+            {storeConfig.brand.description}
           </p>
 
           {/* Social Follow */}
-          <div className="pt-2">
-            <h5 className="font-serif-luxury text-xs font-semibold text-[#D4AF37] uppercase tracking-wider mb-2">
-              Follow Us
-            </h5>
-            <a
-              href="https://www.instagram.com/anandam_raipur/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#722F37]/60 border border-[#D4AF37]/40 text-[#F4E5BD] hover:text-white hover:bg-[#833AB4] hover:border-white transition-all shadow-sm group"
-              aria-label="Follow Anandam Raipur on Instagram"
-            >
-              <svg
-                className="w-4 h-4 text-[#F4E5BD] group-hover:text-white group-hover:scale-110 transition-transform"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          {storeConfig.brand.instagramUrl && (
+            <div className="pt-2">
+              <h5 className="font-serif-luxury text-xs font-semibold text-[#D4AF37] uppercase tracking-wider mb-2">
+                Follow Us
+              </h5>
+              <a
+                href={storeConfig.brand.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#722F37]/60 border border-[#D4AF37]/40 text-[#F4E5BD] hover:text-white hover:bg-[#833AB4] hover:border-white transition-all shadow-sm group"
+                aria-label={`Follow ${storeConfig.brand.name} on Instagram`}
               >
-                <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-              </svg>
-              <span className="text-xs font-medium tracking-wide">@anandam_raipur</span>
-            </a>
-          </div>
+                <svg
+                  className="w-4 h-4 text-[#F4E5BD] group-hover:text-white group-hover:scale-110 transition-transform"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                </svg>
+                <span className="text-xs font-medium tracking-wide">
+                  {storeConfig.brand.instagramHandle || storeConfig.brand.name}
+                </span>
+              </a>
+            </div>
+          )}
         </div>
 
         {/* Collections */}
         <div>
           <h4 className="font-serif-luxury text-sm font-semibold text-[#D4AF37] uppercase tracking-wider mb-3">
-            Collections
+            {storeConfig.catalog.itemsLabel}
           </h4>
           <ul className="space-y-2 text-xs text-[#EADBCE]/80">
-            <li><Link href="/?type=Suit" className="hover:text-white transition-colors">Suits</Link></li>
-            <li><Link href="/?type=Saree" className="hover:text-white transition-colors">Sarees</Link></li>
-            <li><Link href="/?type=Lehenga" className="hover:text-white transition-colors">Lehengas</Link></li>
-            <li><Link href="/?type=Indo-Western" className="hover:text-white transition-colors">Indo-Western</Link></li>
-            <li><Link href="/?type=Gown" className="hover:text-white transition-colors">Gowns</Link></li>
+            {storeConfig.catalog.categories.map((cat) => (
+              <li key={cat}>
+                <Link href={`/?type=${encodeURIComponent(cat)}`} className="hover:text-white transition-colors">
+                  {cat}
+                </Link>
+              </li>
+            ))}
             <li className="pt-2">
               <Link href="/privacy-policy" className="text-[#D4AF37] hover:underline font-semibold transition-colors">
                 DPDP Privacy Policy
@@ -125,15 +123,15 @@ export function Footer() {
           <ul className="space-y-2.5 text-xs text-[#EADBCE]/80">
             <li>
               <a
-                href="tel:9039035056"
+                href={`tel:${storeConfig.brand.phone}`}
                 className="hover:text-white transition-colors flex items-center gap-1.5"
               >
-                <span>📞 9039035056</span>
+                <span>📞 {storeConfig.brand.phone}</span>
               </a>
             </li>
             <li>
               <a
-                href="https://wa.me/919039035056"
+                href={`https://wa.me/${whatsappNumber}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 hover:text-white transition-colors group"
@@ -145,24 +143,25 @@ export function Footer() {
               </a>
             </li>
             <li className="flex items-start gap-1.5">
-              <span className="leading-relaxed">📍 Pandri Textile Market, Gate No 1 (Second Left), Raipur C.G</span>
+              <span className="leading-relaxed">📍 {storeConfig.brand.location}</span>
             </li>
             <li className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
-              <span>Email: sarees.anandam01@gmail.com</span>
+              <span>Email: {storeConfig.brand.email}</span>
             </li>
-            <li className="flex items-center gap-2 pt-1 border-t border-[#D4AF37]/20">
-              <span className="text-[#D4AF37] font-medium">GST Number:</span>
-              <span>22IGOPD3173H1ZE</span>
-            </li>
+            {storeConfig.brand.gstNumber && (
+              <li className="flex items-center gap-2 pt-1 border-t border-[#D4AF37]/20">
+                <span className="text-[#D4AF37] font-medium">GST Number:</span>
+                <span>{storeConfig.brand.gstNumber}</span>
+              </li>
+            )}
           </ul>
         </div>
       </div>
 
-      {/* Copyright Bar with Outsourco Attribution and DPDP Privacy Policy Link */}
+      {/* Copyright Bar */}
       <div className="border-t border-[#D4AF37]/25 py-4 px-4 sm:px-6 lg:px-8 text-xs text-[#EADBCE]/70 bg-[#1A0C0E]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-          {/* Bottom Left: Bold Outsourco Badge */}
           <div className="order-2 sm:order-1">
             <a
               href="https://outsourco.netlify.app"
@@ -178,9 +177,8 @@ export function Footer() {
             </a>
           </div>
 
-          {/* Bottom Center/Right: Copyright & DPDP */}
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 order-1 sm:order-2 text-[11px] text-[#EADBCE]/60">
-            <span>© {new Date().getFullYear()} Anandam Sarees. All designs and images protected.</span>
+            <span>© {new Date().getFullYear()} {storeConfig.brand.name}. All designs and images protected.</span>
             <span className="hidden sm:inline text-stone-500">•</span>
             <Link href="/privacy-policy" className="text-[#EADBCE]/80 hover:text-white underline transition-colors">
               DPDP Privacy Policy

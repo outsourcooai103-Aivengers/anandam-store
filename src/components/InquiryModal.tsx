@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Saree, AVAILABLE_SIZES } from "@/types/saree";
-import { submitInquiry } from "@/lib/saree-service";
+import { Product } from "@/types/product";
+import { submitInquiry } from "@/lib/product-service";
+import { storeConfig, formatCurrency } from "@/config/store.config";
 import { ImageWithFallback } from "./ImageWithFallback";
 import { INDIAN_STATES_AND_CITIES } from "@/lib/india-locations";
 import {
@@ -20,7 +21,7 @@ import {
 } from "lucide-react";
 
 interface InquiryModalProps {
-  saree: Saree | null;
+  saree: Product | null;
   initialQuantity?: number;
   isOpen: boolean;
   onClose: () => void;
@@ -58,45 +59,43 @@ export function InquiryModal({ saree, initialQuantity = 1, isOpen, onClose }: In
     return found ? found.cities : [];
   }, [selectedState]);
 
-  // Available sizes strictly respecting the product's configured sizes
+  const variantsEnabledForItem = Boolean(
+    saree &&
+      storeConfig.catalog.variants.enabled &&
+      !storeConfig.catalog.variants.excludedCategories.includes(saree.type)
+  );
+
+  // Available variants strictly respecting the product's configured options
   const displaySizes = useMemo(() => {
-    if (!saree || saree.type === "Saree") return [];
-    if (Array.isArray(saree.sizes)) {
-      return saree.sizes;
+    if (!saree || !variantsEnabledForItem) return [];
+    const list = saree.variants ?? saree.sizes;
+    if (Array.isArray(list)) {
+      return list;
     }
     return [];
-  }, [saree]);
+  }, [saree, variantsEnabledForItem]);
 
-  // Synchronize size selection whenever modal opens or product changes
+  // Synchronize variant selection whenever modal opens or product changes
   useEffect(() => {
     if (isOpen && saree) {
-      if (saree.type !== "Saree" && Array.isArray(saree.sizes) && saree.sizes.length === 1) {
-        setSelectedSize(saree.sizes[0]);
+      const list = saree.variants ?? saree.sizes;
+      if (variantsEnabledForItem && Array.isArray(list) && list.length === 1) {
+        setSelectedSize(list[0]);
       } else {
         setSelectedSize("");
       }
       setFieldErrors({});
       setErrorMessage(null);
     }
-  }, [isOpen, saree]);
+  }, [isOpen, saree, variantsEnabledForItem]);
 
   if (!isOpen || !saree) return null;
 
-  // Exact WhatsApp number requested: 9039035056 (with Indian country code 91)
-  const whatsappNumber = process.env.NEXT_PUBLIC_SHOP_WHATSAPP_NUMBER || "919039035056";
+  const whatsappNumber = storeConfig.whatsapp.number;
   const totalPrice = saree.price * quantity;
 
-  const formattedUnitPrice = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(saree.price);
-
-  const formattedTotalPrice = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(totalPrice);
+  const formattedUnitPrice = formatCurrency(saree.price);
+  const formattedTotalPrice = formatCurrency(totalPrice);
 
   const validate = (): boolean => {
     const errors: {
@@ -140,9 +139,9 @@ export function InquiryModal({ saree, initialQuantity = 1, isOpen, onClose }: In
       errors.city = "Please select or enter your city";
     }
 
-    // Require size selection only if specific sizes are configured for this ensemble
-    if (saree.type !== "Saree" && displaySizes.length > 0 && !selectedSize) {
-      errors.size = "Please select your preferred size";
+    // Require variant selection only if specific options are configured for this product
+    if (variantsEnabledForItem && displaySizes.length > 0 && !selectedSize) {
+      errors.size = `Please select your preferred ${storeConfig.catalog.variants.label.toLowerCase()}`;
     }
 
     setFieldErrors(errors);
@@ -164,19 +163,19 @@ export function InquiryModal({ saree, initialQuantity = 1, isOpen, onClose }: In
 
     // Build the prefilled automated message with product & customer details
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const productLink = `${origin}/saree/${saree.slug || saree.id}`;
+    const productLink = `${origin}${storeConfig.routes.productDetailBase}/${saree.slug || saree.id}`;
 
-    let message = `*Namaste Anandam Sarees* 🙏\n`;
+    let message = `*${storeConfig.whatsapp.greeting}* 🙏\n`;
     message += `I would like to place an order / query for:\n\n`;
     message += `*Product:* ${saree.name}\n`;
     message += `*Category:* ${saree.type}\n`;
 
-    // Respective Product Details (Size & Budget)
-    if (saree.type !== "Saree") {
+    // Respective Product Details (Variant & Budget)
+    if (variantsEnabledForItem) {
       if (selectedSize) {
-        message += `*Selected Size:* ${selectedSize}\n`;
+        message += `*Selected ${storeConfig.catalog.variants.label}:* ${selectedSize}\n`;
       } else if (displaySizes.length === 0) {
-        message += `*Size / Fit:* Free-size / Custom Tailored\n`;
+        message += `*${storeConfig.catalog.variants.label}:* Standard / Custom\n`;
       }
     }
 
@@ -211,9 +210,9 @@ export function InquiryModal({ saree, initialQuantity = 1, isOpen, onClose }: In
 
     // Record the inquiry in the database and local storage so admin has a record
     submitInquiry({
-      sareeId: saree.id,
-      sareeName: saree.name,
-      sareePrice: saree.price,
+      productId: saree.id,
+      productName: saree.name,
+      productPrice: saree.price,
       quantity,
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
@@ -221,7 +220,7 @@ export function InquiryModal({ saree, initialQuantity = 1, isOpen, onClose }: In
       customerPincode: customerPincode.trim(),
       customerCity: `${finalCity}, ${selectedState} - ${customerPincode.trim()}`,
       customerState: selectedState,
-      selectedSize: saree.type !== "Saree" ? selectedSize : undefined,
+      selectedVariant: variantsEnabledForItem ? selectedSize : undefined,
       preferredBudget: saree.type === "Lehenga" && preferredBudget ? preferredBudget : undefined,
       notes: notes.trim() ? `[Via WhatsApp] ${notes.trim()}` : "[Via WhatsApp]",
     });
@@ -396,20 +395,20 @@ export function InquiryModal({ saree, initialQuantity = 1, isOpen, onClose }: In
               )}
             </div>
 
-            {/* Sizes Selection (For Suit, Lehenga, Indo-Western - NOT Saree) */}
-            {saree.type !== "Saree" && (
+            {/* Variant Selection (e.g. Size, Storage) */}
+            {variantsEnabledForItem && (
               <div className="p-3 bg-[#F8F3EA]/70 rounded-xl border border-[#EADBCE]">
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
                     <Ruler className="w-3.5 h-3.5 text-[#722F37]" />
                     <span>
-                      Select Size{" "}
+                      Select {storeConfig.catalog.variants.label}{" "}
                       {displaySizes.length > 0 && <span className="text-red-500">*</span>}
                     </span>
                   </label>
                   {selectedSize && (
                     <span className="text-[11px] font-bold text-[#722F37]">
-                      Size: {selectedSize}
+                      {storeConfig.catalog.variants.label}: {selectedSize}
                     </span>
                   )}
                 </div>

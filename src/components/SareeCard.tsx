@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Saree } from "@/types/saree";
+import { Product } from "@/types/product";
+import { storeConfig, formatCurrency } from "@/config/store.config";
 import { ImageWithFallback } from "./ImageWithFallback";
 import { Sparkles, Minus, Plus, MessageCircle, ArrowRight } from "lucide-react";
 
-interface SareeCardProps {
-  saree: Saree;
-  onOpenInquiry: (saree: Saree, quantity: number) => void;
+interface ProductCardProps {
+  saree: Product;
+  onOpenInquiry: (product: Product, quantity: number) => void;
 }
 
-export function SareeCard({ saree, onOpenInquiry }: SareeCardProps) {
+export function SareeCard({ saree, onOpenInquiry }: ProductCardProps) {
   const [quantity, setQuantity] = useState<number>(1);
 
   const handleDecrease = (e: React.MouseEvent) => {
@@ -36,19 +37,19 @@ export function SareeCard({ saree, onOpenInquiry }: SareeCardProps) {
     onOpenInquiry(saree, quantity);
   };
 
-  const formattedPrice = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(saree.price);
+  const formattedPrice = formatCurrency(saree.price);
 
   const formattedOriginalPrice = saree.originalPrice
-    ? new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 0,
-      }).format(saree.originalPrice)
+    ? formatCurrency(saree.originalPrice)
     : null;
+
+  const cardSpecField = storeConfig.catalog.specsSchema.find((s) => s.showOnCard);
+  const cardSpecValue = cardSpecField ? saree.specs?.[cardSpecField.key] : saree.fabric;
+  const specSummary =
+    typeof cardSpecValue === "string" && cardSpecValue.trim()
+      ? cardSpecValue
+      : saree.fabric || storeConfig.catalog.defaultSpecSummary;
+  const detailHref = `${storeConfig.routes.productDetailBase}/${saree.slug || saree.id}`;
 
   const discountPercent =
     saree.originalPrice && saree.originalPrice > saree.price
@@ -59,7 +60,7 @@ export function SareeCard({ saree, onOpenInquiry }: SareeCardProps) {
     <div className="group relative bg-[#FFFFFF] rounded-xl sm:rounded-2xl overflow-hidden border border-[#EADBCE] shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full">
       {/* Clickable Image Area */}
       <Link
-        href={`/saree/${saree.slug || saree.id}`}
+        href={detailHref}
         className="block relative aspect-[3/4] overflow-hidden bg-[#F7F3EB]"
       >
         <ImageWithFallback
@@ -97,7 +98,7 @@ export function SareeCard({ saree, onOpenInquiry }: SareeCardProps) {
         <div>
           {/* Title */}
           <Link
-            href={`/saree/${saree.slug || saree.id}`}
+            href={detailHref}
             className="block group-hover:text-[#722F37] transition-colors"
           >
             <h3 className="font-serif-luxury text-xs sm:text-base font-bold text-[#241416] line-clamp-2 leading-tight">
@@ -122,9 +123,9 @@ export function SareeCard({ saree, onOpenInquiry }: SareeCardProps) {
             )}
           </div>
 
-          {/* Fabric detail */}
+          {/* Primary Spec detail */}
           <p className="text-[11px] sm:text-xs text-stone-600 mt-1 line-clamp-1 font-medium">
-            {saree.fabric || "Pure Handcrafted Ethnic Wear"}
+            {specSummary}
           </p>
         </div>
 
@@ -171,7 +172,7 @@ export function SareeCard({ saree, onOpenInquiry }: SareeCardProps) {
             </button>
 
             <Link
-              href={`/saree/${saree.slug || saree.id}`}
+              href={detailHref}
               className="w-full flex items-center justify-center gap-1 py-1.5 sm:py-2 px-1.5 sm:px-2 rounded-lg sm:rounded-xl border border-[#D4AF37]/60 text-[#722F37] hover:bg-[#FDFBF7] font-semibold text-[10.5px] sm:text-xs transition-colors"
             >
               <span>Details</span>

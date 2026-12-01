@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { storeConfig } from "@/config/store.config";
 import { Lock, Mail, AlertCircle, ArrowLeft } from "lucide-react";
 
 export default function AdminLoginPage() {
@@ -26,7 +27,7 @@ export default function AdminLoginPage() {
       }
       const localAuth =
         typeof window !== "undefined" &&
-        localStorage.getItem("anandam_admin_auth") === "true";
+        localStorage.getItem(storeConfig.storage.adminAuthKey) === "true";
       if (localAuth) {
         router.push("/admin");
       }
@@ -80,7 +81,7 @@ export default function AdminLoginPage() {
         }
 
         if (data.session) {
-          localStorage.setItem("anandam_admin_auth", "true");
+          localStorage.setItem(storeConfig.storage.adminAuthKey, "true");
           localStorage.setItem("anandam_admin_user", data.user.email || email);
           router.push("/admin");
           return;

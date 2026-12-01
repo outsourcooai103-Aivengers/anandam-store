@@ -2,8 +2,9 @@
 
 import { useState, useEffect, use } from "react";
 import Link from "next/link";
-import { Saree } from "@/types/saree";
-import { fetchSareeById, fetchAllSarees } from "@/lib/saree-service";
+import { Product } from "@/types/product";
+import { fetchProductById, fetchAllProducts } from "@/lib/product-service";
+import { storeConfig, formatCurrency } from "@/config/store.config";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
@@ -28,8 +29,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const resolvedParams = use(params);
   const productIdOrSlug = resolvedParams.id;
 
-  const [saree, setSaree] = useState<Saree | null>(null);
-  const [relatedItems, setRelatedItems] = useState<Saree[]>([]);
+  const [saree, setSaree] = useState<Product | null>(null);
+  const [relatedItems, setRelatedItems] = useState<Product[]>([]);
   const [selectedImage, setSelectedImage] = useState<string>("");
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -39,13 +40,13 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     async function loadData() {
       setLoading(true);
-      const { data } = await fetchSareeById(productIdOrSlug);
+      const { data } = await fetchProductById(productIdOrSlug);
       if (data) {
         setSaree(data);
         setSelectedImage(data.imageUrl);
 
         // Fetch related products from same category
-        const all = await fetchAllSarees();
+        const all = await fetchAllProducts();
         const related = all.data
           .filter((s) => s.id !== data.id && s.type === data.type)
           .slice(0, 3);
@@ -93,7 +94,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#722F37] text-[#F4E5BD] text-xs font-semibold hover:bg-[#54151C]"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Return to Anandam Collection</span>
+            <span>Return to {storeConfig.brand.name} {storeConfig.catalog.itemsLabel}</span>
           </Link>
         </div>
         <Footer />
@@ -260,14 +261,17 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 </p>
               </div>
 
-              {/* Available Sizes for Non-Saree Ensembles */}
-              {saree.type !== "Saree" && saree.sizes && saree.sizes.length > 0 && (
+              {/* Available Variants (e.g. Sizes, Storage) */}
+              {storeConfig.catalog.variants.enabled &&
+                !storeConfig.catalog.variants.excludedCategories.includes(saree.type) &&
+                (saree.variants ?? saree.sizes) &&
+                (saree.variants ?? saree.sizes)!.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-[#F8F3EA] border border-[#EADBCE] space-y-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#722F37] block">
-                    Available Sizes in Stock
+                    Available {storeConfig.catalog.variants.label}s in Stock
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    {saree.sizes.map((sz) => (
+                    {(saree.variants ?? saree.sizes)!.map((sz) => (
                       <span
                         key={sz}
                         className="px-3 py-1 rounded-lg text-xs font-bold bg-white text-[#722F37] border border-[#D4AF37]/50 shadow-sm"
@@ -279,24 +283,31 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 </div>
               )}
 
-              {/* Specifications Grid (Dimension removed) */}
+              {/* Dynamic Specifications Grid driven by storeConfig.catalog.specsSchema */}
               <div className="border border-[#EADBCE] rounded-xl overflow-hidden text-xs">
-                <div className="grid grid-cols-2 divide-x divide-[#EADBCE] border-b border-[#EADBCE] bg-[#FDFBF7]">
-                  <div className="p-3">
-                    <span className="text-stone-500 block">Fabric</span>
-                    <strong className="text-stone-800 font-semibold">{saree.fabric || "Pure Handcrafted Fabric"}</strong>
-                  </div>
-                  <div className="p-3">
-                    <span className="text-stone-500 block">Color Hue</span>
-                    <strong className="text-stone-800 font-semibold">{saree.color || "Authentic Royal Hue"}</strong>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-[#FDFBF7]">
-                  <span className="text-stone-500 block">Blouse / Dupatta</span>
-                  <strong className="text-stone-800 font-semibold">
-                    {saree.blouseIncluded ? "Included with Ensemble" : "Ensemble as Shown"}
-                  </strong>
+                <div className="grid grid-cols-2 bg-[#FDFBF7]">
+                  {storeConfig.catalog.specsSchema.map((spec, idx) => {
+                    const rawVal = saree.specs?.[spec.key];
+                    const displayVal =
+                      spec.type === "boolean"
+                        ? rawVal
+                          ? "Yes"
+                          : "No"
+                        : typeof rawVal === "string" && rawVal.trim()
+                        ? rawVal
+                        : "—";
+                    return (
+                      <div
+                        key={spec.key}
+                        className={`p-3 border-[#EADBCE] ${
+                          idx % 2 === 0 ? "border-r" : ""
+                        } ${idx >= 2 ? "border-t" : ""}`}
+                      >
+                        <span className="text-stone-500 block">{spec.label}</span>
+                        <strong className="text-stone-800 font-semibold">{displayVal}</strong>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

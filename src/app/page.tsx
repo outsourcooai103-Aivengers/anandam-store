@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Saree, ProductType } from "@/types/saree";
-import { fetchAllSarees } from "@/lib/saree-service";
-import { PRODUCT_CATEGORIES } from "@/lib/mock-data";
+import { Product } from "@/types/product";
+import { fetchAllProducts } from "@/lib/product-service";
+import { storeConfig } from "@/config/store.config";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { SareeCard } from "@/components/SareeCard";
@@ -11,7 +11,7 @@ import { InquiryModal } from "@/components/InquiryModal";
 import { Search, Sparkles, RefreshCw, X } from "lucide-react";
 
 export default function CatalogPage() {
-  const [sarees, setSarees] = useState<Saree[]>([]);
+  const [sarees, setSarees] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter States
@@ -21,7 +21,7 @@ export default function CatalogPage() {
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "newest">("featured");
 
   // Modal State
-  const [activeInquirySaree, setActiveInquirySaree] = useState<Saree | null>(null);
+  const [activeInquirySaree, setActiveInquirySaree] = useState<Product | null>(null);
   const [inquiryQuantity, setInquiryQuantity] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -32,7 +32,7 @@ export default function CatalogPage() {
   useEffect(() => {
     async function loadData() {
       setLoading(true);
-      const { data } = await fetchAllSarees();
+      const { data } = await fetchAllProducts();
       setSarees(data);
       setLoading(false);
     }
@@ -42,7 +42,7 @@ export default function CatalogPage() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const typeParam = params.get("type");
-      if (typeParam && (PRODUCT_CATEGORIES as string[]).includes(typeParam)) {
+      if (typeParam && storeConfig.catalog.categories.includes(typeParam)) {
         setSelectedCategory(typeParam);
       }
     }
@@ -53,7 +53,7 @@ export default function CatalogPage() {
     setVisibleCount(PAGE_SIZE);
   }, [searchQuery, selectedCategory, priceRange, sortBy]);
 
-  const handleOpenInquiry = (saree: Saree, quantity: number) => {
+  const handleOpenInquiry = (saree: Product, quantity: number) => {
     setActiveInquirySaree(saree);
     setInquiryQuantity(quantity);
     setIsModalOpen(true);
@@ -68,32 +68,33 @@ export default function CatalogPage() {
   const filteredSarees = useMemo(() => {
     return sarees
       .filter((saree) => {
-        // Search query
+        // Search query across name, category, and all dynamic specs
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           const matchName = saree.name.toLowerCase().includes(q);
           const matchType = saree.type.toLowerCase().includes(q);
-          const matchFabric = saree.fabric?.toLowerCase().includes(q);
-          const matchColor = saree.color?.toLowerCase().includes(q);
-          if (!matchName && !matchType && !matchFabric && !matchColor) {
+          const matchSpecs = Object.values(saree.specs || {}).some(
+            (val) => typeof val === "string" && val.toLowerCase().includes(q)
+          );
+          if (!matchName && !matchType && !matchSpecs) {
             return false;
           }
         }
 
-        // Category filter (Saree, Suit, Lehenga, Indo-Western)
+        // Category filter
         if (selectedCategory !== "All") {
           if ((saree.type || "").toLowerCase() !== selectedCategory.toLowerCase()) {
             return false;
           }
         }
 
-        // Price range filter
-        if (priceRange === "1000-5000") {
-          if (saree.price < 1000 || saree.price > 5000) return false;
-        } else if (priceRange === "5000-10000") {
-          if (saree.price < 5000 || saree.price > 10000) return false;
-        } else if (priceRange === "10000+") {
-          if (saree.price < 10000) return false;
+        // Price range filter driven by storeConfig
+        if (priceRange !== "all") {
+          const range = storeConfig.catalog.priceRanges.find((r) => r.id === priceRange);
+          if (range) {
+            if (range.min !== undefined && saree.price < range.min) return false;
+            if (range.max !== undefined && saree.price > range.max) return false;
+          }
         }
 
         return true;
@@ -155,7 +156,7 @@ export default function CatalogPage() {
           </h1>
 
           <p className="max-w-2xl mx-auto text-xs sm:text-sm md:text-base text-[#F4E5BD]/95 font-light leading-relaxed px-3">
-            Based in Raipur C.G India, Anandam is a trusted destination for curated suits, sarees, lehengas, and Indo-Western wear. Every piece is handpicked for genuine fabrics, premium craftsmanship, and authentic elegance. Now online, we bring our boutique’s quality, transparent service, and reliable doorstep delivery directly to you.
+            {storeConfig.brand.description}
           </p>
 
           {/* Grounded Trust Pillars for Mobile & Desktop */}
@@ -176,7 +177,7 @@ export default function CatalogPage() {
 
           {sarees.length > 0 && (
             <div className="pt-1 text-[11px] sm:text-xs text-[#D4AF37] font-semibold tracking-widest uppercase">
-              {sarees.length} Designs in Collection
+              {sarees.length} {storeConfig.catalog.itemLabel}s in {storeConfig.catalog.itemsLabel}
             </div>
           )}
         </div>
@@ -198,7 +199,7 @@ export default function CatalogPage() {
             >
               All Collection
             </button>
-            {PRODUCT_CATEGORIES.map((cat) => (
+            {storeConfig.catalog.categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
@@ -208,7 +209,7 @@ export default function CatalogPage() {
                     : "bg-[#FDFBF7] text-stone-700 border border-[#EADBCE] hover:border-[#722F37]"
                 }`}
               >
-                {cat}s
+                {cat}
               </button>
             ))}
 
@@ -251,9 +252,11 @@ export default function CatalogPage() {
                 className="w-full py-2.5 px-3.5 bg-[#FDFBF7] text-sm text-[#241416] rounded-xl border border-[#EADBCE] focus:border-[#722F37] focus:outline-none focus:ring-1 focus:ring-[#722F37]"
               >
                 <option value="all">Price: All Ranges</option>
-                <option value="1000-5000">₹1,000 to ₹5,000</option>
-                <option value="5000-10000">₹5,000 to ₹10,000</option>
-                <option value="10000+">₹10,000+</option>
+                {storeConfig.catalog.priceRanges.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
               </select>
             </div>
 
