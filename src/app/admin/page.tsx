@@ -500,7 +500,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center gap-3">
               <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-[#D4AF37] bg-[#FDFBF7] flex-shrink-0">
                 <Image
-                  src="/logo.png"
+                  src={storeConfig.brand.logoPath}
                   alt="Anandam"
                   fill
                   className="object-contain p-0.5"

@@ -103,9 +103,9 @@ export const storeConfig: StoreConfig = {
     topNoticeBar: "Authentic Sarees, Suits, Lehengas & Indo-Western • Direct Inquiries",
     description:
       "Where Affordability Meets Premiumness. Based in Raipur C.G India, Anandam is a trusted destination for curated suits, sarees, lehengas, and Indo-Western wear with boutique quality, transparent service, and reliable doorstep delivery.",
-    logoPath: "/logo.png",
-    brandLogoPath: "/brand-logo.png",
-    iconPath: "/icon.png",
+    logoPath: "/logo-v2.webp",
+    brandLogoPath: "/brand-logo-v2.webp",
+    iconPath: "/icon-v2.webp",
     location: "Pandri Textile Market, Gate No 1 (Second Left), Raipur C.G",
     phone: "9039035056",
     email: "sarees.anandam01@gmail.com",

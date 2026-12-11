@@ -114,7 +114,7 @@ export default function AdminLoginPage() {
         <div className="text-center">
           <div className="relative w-18 h-18 sm:w-20 sm:h-20 mx-auto rounded-2xl overflow-hidden border border-[#D4AF37] shadow-lg mb-3 bg-[#FDFBF7]">
             <Image
-              src="/logo.png"
+              src={storeConfig.brand.logoPath}
               alt="Anandam"
               fill
               className="object-contain p-1"

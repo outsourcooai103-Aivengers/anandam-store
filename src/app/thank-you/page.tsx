@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { storeConfig } from "@/config/store.config";
 import { Sparkles, CheckCircle2, ArrowRight, ShieldCheck, Heart } from "lucide-react";
 
 export default function ThankYouPage() {
@@ -20,7 +21,7 @@ export default function ThankYouPage() {
           {/* Logo Monogram */}
           <div className="relative w-20 h-20 mx-auto rounded-2xl overflow-hidden border border-[#D4AF37] bg-[#FDFBF7] shadow-md p-1">
             <Image
-              src="/logo.png"
+              src={storeConfig.brand.logoPath}
               alt="Anandam"
               fill
               className="object-contain p-1"
